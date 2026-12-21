@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { readMongo, readMysql } from './database-adapters';
 import fixtures from '../fixtures/orders.json';
 
 export const statuses = ['new', 'confirmed', 'shipped', 'completed', 'cancelled'] as const;
 export type Status = typeof statuses[number];
 export type Order = { number: string; customer: string; status: Status; total_cents: number };
-export type Backend = 'fixture' | 'supabase';
+export type Backend = 'fixture' | 'supabase' | 'mongodb' | 'mysql';
 
 export function isStatus(value: unknown): value is Status {
   return typeof value === 'string' && statuses.some((status) => status === value);
@@ -29,7 +30,7 @@ function validateOrder(value: unknown): Order {
 
 export function getBackend(): Backend {
   const backend = process.env.ORDERDESK_BACKEND || 'fixture';
-  if (backend !== 'fixture' && backend !== 'supabase') throw new Error('Invalid backend configuration');
+  if (backend !== 'fixture' && backend !== 'supabase' && backend !== 'mongodb' && backend !== 'mysql') throw new Error('Invalid backend configuration');
   return backend;
 }
 
@@ -38,6 +39,11 @@ export async function listOrders(status?: Status): Promise<{ backend: Backend; o
   if (backend === 'fixture') {
     const orders = fixtures.map(validateOrder).filter((row) => !status || row.status === status);
     return { backend, orders };
+  }
+
+  if (backend === 'mongodb' || backend === 'mysql') {
+    const data = backend === 'mongodb' ? await readMongo(status) : await readMysql(status);
+    return { backend, orders: data.map(validateOrder) };
   }
 
   const url = process.env.SUPABASE_URL;

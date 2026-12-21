@@ -52,18 +52,17 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install pinned Supabase CLI from npm
+        run: npx --yes supabase@3.7.0 --version
       - name: Start disposable local Supabase
         run: |
-          supabase init
-          supabase start
-          supabase db reset --local
+          npx --yes supabase@3.7.0 init
+          npx --yes supabase@3.7.0 start
+          npx --yes supabase@3.7.0 db reset
       - name: Test actual Supabase REST access and RLS
         run: |
           set -e
-          supabase status -o json > /tmp/supabase-local-status.json
+          npx --yes supabase@3.7.0 status -o json > /tmp/supabase-local-status.json
           export SUPABASE_URL="$(node -p "require('/tmp/supabase-local-status.json').API_URL")"
           export SUPABASE_PUBLISHABLE_KEY="$(node -p "const s=require('/tmp/supabase-local-status.json'); s.ANON_KEY || s.PUBLISHABLE_KEY || ''")"
           test -n "$SUPABASE_PUBLISHABLE_KEY"
@@ -72,4 +71,60 @@ jobs:
           for i in {1..90}; do curl -fsS http://127.0.0.1:3101/api/orders >/dev/null && break; sleep 1; done
           npm run test:smoke
       - if: always()
-        run: supabase stop --no-backup
+        run: npx --yes supabase@3.7.0 stop --no-backup
+  database-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [mongodb, mysql]
+    defaults:
+      run:
+        working-directory: modern
+    services:
+      mongo:
+        image: mongo:7
+        env:
+          MONGO_INITDB_ROOT_USERNAME: root
+          MONGO_INITDB_ROOT_PASSWORD: ci-root-only
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1})'"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: orderdesk_demo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      ORDERDESK_BACKEND: ${{ matrix.backend }}
+      EXPECTED_BACKEND: ${{ matrix.backend }}
+      MONGODB_URI: mongodb://demo_reader:ci-reader-only@127.0.0.1:27017/orderdesk_demo?authSource=orderdesk_demo
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_USER: demo_reader
+      MYSQL_PASSWORD: ci-reader-only
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Seed isolated database
+        run: ORDERDESK_DISPOSABLE_CI=1 node scripts/seed-ci.mjs "$ORDERDESK_BACKEND"
+      - name: Verify real database integration and access restrictions
+        run: |
+          set -e
+          npm start -- --hostname 127.0.0.1 --port 3101 > /tmp/orderdesk-db.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:3101/api/orders >/dev/null && break; sleep 1; done
+          npm run test:smoke

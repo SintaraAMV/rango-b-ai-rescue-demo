@@ -49,3 +49,27 @@ test('Supabase anonymous write denied by database', {skip: expectedBackend !== '
   assert.ok([401, 403].includes(result.status), 'anonymous insert must be denied');
   assert.equal((await (await fetch(base + '/api/orders')).json()).orders.length, 6);
 });
+
+test('MongoDB reader cannot write', {skip: expectedBackend !== 'mongodb'}, async () => {
+  const { MongoClient } = await import('mongodb');
+  const db = new MongoClient(process.env.MONGODB_URI);
+  try {
+    await assert.rejects(db.db('orderdesk_demo').collection('demo_orders').insertOne({
+      number:'OD-DENIED',customer:'Test',status:'new',total_cents:0
+    }), error => error.code === 13);
+  } finally { await db.close(); }
+  assert.equal((await (await fetch(base + '/api/orders')).json()).orders.length, 6);
+});
+
+test('MySQL reader cannot write', {skip: expectedBackend !== 'mysql'}, async () => {
+  const { default: mysql } = await import('mysql2/promise');
+  const db = await mysql.createConnection({
+    host:process.env.MYSQL_HOST,port:Number(process.env.MYSQL_PORT || 3306),
+    user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:'orderdesk_demo'
+  });
+  try {
+    await assert.rejects(db.execute("INSERT INTO demo_orders VALUES ('OD-DENIED','Test','new',0)"),
+      error => error.code === 'ER_TABLEACCESS_DENIED_ERROR' || error.code === 'ER_DBACCESS_DENIED_ERROR');
+  } finally { await db.end(); }
+  assert.equal((await (await fetch(base + '/api/orders')).json()).orders.length, 6);
+});
