@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { MongoClient } from 'mongodb';
 import mysql from 'mysql2/promise';
 import type { Status } from './orders';
@@ -18,7 +19,14 @@ export async function readMongo(status?: Status): Promise<unknown[]> {
 export async function readMysql(status?: Status): Promise<unknown[]> {
   const { MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD } = process.env;
   if (!MYSQL_HOST || !MYSQL_USER || !MYSQL_PASSWORD) throw new Error('MySQL configuration missing');
+  const keyFile = process.env.MYSQL_SERVER_PUBLIC_KEY_FILE;
+  const caFile = process.env.MYSQL_CA_FILE;
+  if (MYSQL_HOST !== '127.0.0.1' && MYSQL_HOST !== 'localhost' && !caFile) {
+    throw new Error('Remote MySQL requires a trusted TLS CA');
+  }
   pool ??= mysql.createPool({
+    ...(keyFile ? { serverPublicKey: readFileSync(keyFile) } : {}),
+    ...(caFile ? { ssl: { ca: readFileSync(caFile), rejectUnauthorized: true, verifyIdentity: true } } : {}),
     host: MYSQL_HOST, port: Number(MYSQL_PORT || 3306),
     user: MYSQL_USER, password: MYSQL_PASSWORD, database: 'orderdesk_demo',
     connectionLimit: 5, connectTimeout: 5000, enableKeepAlive: true,

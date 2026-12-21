@@ -120,6 +120,14 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
+      - name: Copy trusted MySQL authentication key from the CI container
+        if: matrix.backend == 'mysql'
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+        run: |
+          docker cp "$MYSQL_CONTAINER_ID:/var/lib/mysql/public_key.pem" "$RUNNER_TEMP/mysql-server-public.pem"
+          test -s "$RUNNER_TEMP/mysql-server-public.pem"
+          echo "MYSQL_SERVER_PUBLIC_KEY_FILE=$RUNNER_TEMP/mysql-server-public.pem" >> "$GITHUB_ENV"
       - name: Seed isolated database
         run: ORDERDESK_DISPOSABLE_CI=1 node scripts/seed-ci.mjs "$ORDERDESK_BACKEND"
       - name: Verify real database integration and access restrictions

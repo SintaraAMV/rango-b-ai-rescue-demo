@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 const base = process.env.BASE_URL || 'http://127.0.0.1:3101';
 const expectedBackend = process.env.EXPECTED_BACKEND || 'fixture';
 
@@ -64,6 +65,7 @@ test('MongoDB reader cannot write', {skip: expectedBackend !== 'mongodb'}, async
 test('MySQL reader cannot write', {skip: expectedBackend !== 'mysql'}, async () => {
   const { default: mysql } = await import('mysql2/promise');
   const db = await mysql.createConnection({
+    serverPublicKey:readFileSync(process.env.MYSQL_SERVER_PUBLIC_KEY_FILE),
     host:process.env.MYSQL_HOST,port:Number(process.env.MYSQL_PORT || 3306),
     user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD,database:'orderdesk_demo'
   });
