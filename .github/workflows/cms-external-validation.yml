@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SintaraAMV/rango-b-bugfix-demo-basic
-          ref: a9b69af054c542ab0743b585b0e1e5c86e63c7bf
+          ref: 53fe6cb33bb9c4aa2bf157feb675e5758d9c2a4e
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
       - name: Verify source identity and install CMS
         run: |
-          test "$(git rev-parse HEAD)" = a9b69af054c542ab0743b585b0e1e5c86e63c7bf
+          test "$(git rev-parse HEAD)" = 53fe6cb33bb9c4aa2bf157feb675e5758d9c2a4e
           mkdir -p evidence
           git rev-parse HEAD > evidence/source-commit.txt
           bash bootstrap.sh 2>&1 | tee evidence/bootstrap.log
