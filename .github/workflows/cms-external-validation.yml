@@ -2,8 +2,6 @@ name: Validate pinned WordPress Elementor demo
 on:
   pull_request:
     paths: ['.github/workflows/cms-external-validation.yml']
-  push:
-    branches: ['feature/cms-ci-runner']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SintaraAMV/rango-b-bugfix-demo-basic
-          ref: 83a7f17ba50de4411de46956143e90ce56f13a25
+          ref: 2828ba6f305478abfbe159fb780854e376a3c451
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -29,7 +27,7 @@ jobs:
           node-version: '22'
       - name: Verify source identity and install CMS
         run: |
-          test "$(git rev-parse HEAD)" = 83a7f17ba50de4411de46956143e90ce56f13a25
+          test "$(git rev-parse HEAD)" = 2828ba6f305478abfbe159fb780854e376a3c451
           mkdir -p evidence
           git rev-parse HEAD > evidence/source-commit.txt
           bash bootstrap.sh 2>&1 | tee evidence/bootstrap.log
