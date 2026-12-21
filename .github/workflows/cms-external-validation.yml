@@ -1,0 +1,57 @@
+name: Validate pinned WordPress Elementor demo
+on:
+  pull_request:
+    paths: ['.github/workflows/cms-external-validation.yml']
+  push:
+    branches: ['feature/cms-ci-runner']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: source/cms
+    env:
+      COMPOSE_PROJECT_NAME: sintara-cms-demo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: SintaraAMV/rango-b-bugfix-demo-basic
+          ref: 83a7f17ba50de4411de46956143e90ce56f13a25
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source identity and install CMS
+        run: |
+          test "$(git rev-parse HEAD)" = 83a7f17ba50de4411de46956143e90ce56f13a25
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source-commit.txt
+          bash bootstrap.sh 2>&1 | tee evidence/bootstrap.log
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Reproduce mobile defect
+        run: npm test -- before 2>&1 | tee evidence/before.log
+      - name: Apply responsive correction
+        run: docker compose run --rm -T cli wp --allow-root option update sintara_demo_fixed 1
+      - name: Verify responsive layout and navigation
+        run: npm test -- after 2>&1 | tee evidence/after.log
+      - name: Retain diagnostics
+        if: always()
+        run: |
+          mkdir -p evidence
+          docker compose logs --no-color db wordpress > evidence/containers.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cms-pinned-before-after
+          path: source/cms/evidence/
+          if-no-files-found: ignore
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
