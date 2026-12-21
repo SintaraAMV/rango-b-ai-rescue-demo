@@ -1,0 +1,11 @@
+# OrderDesk modern stack — synthetic demo
+
+Separate, read-only variant of the existing OrderDesk. Original Express/SQLite implementation is unchanged. Next.js App Router + strict TypeScript, server-rendered table and filter, REST GET endpoint, validated data and explicit error handling. Supabase adapter uses the public/publishable key with a dedicated synthetic-only table, RLS and read-only grants. No credentials in Git.
+
+## Run
+Node 22+, from modern/: npm install; npm run dev.
+For production-style tests: npm run build; npm start -- --hostname 127.0.0.1 --port 3101; npm run test:smoke (separate shell).
+Default fixture mode requires no external account. For Supabase, use a dedicated local CLI stack or authorized test project, apply the migration, set ORDERDESK_BACKEND=supabase, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Never use real client data with this public-read demo policy. The API does not accept mutations. Missing configuration or query failure returns 503 rather than fake fixture data.
+
+## Evidence scope
+CI must succeed before claiming a tested implementation. Local Supabase integration (if CI succeeds) does not establish hosted deployment, Auth/Storage/Realtime, or production tenant isolation. MongoDB and MySQL are next adapters, not yet implemented. No paid hosting or credentials required for this phase.

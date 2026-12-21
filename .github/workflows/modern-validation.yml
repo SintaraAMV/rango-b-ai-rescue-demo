@@ -1,0 +1,75 @@
+name: OrderDesk modern validation
+on:
+  pull_request:
+    paths:
+      - 'modern/**'
+      - '.github/workflows/modern-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  next-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: modern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Test fixture and failure behavior
+        run: |
+          set -e
+          npm start -- --hostname 127.0.0.1 --port 3101 > /tmp/orderdesk-next.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:3101/api/orders >/dev/null && break; sleep 1; done
+          npm run test:smoke
+          ORDERDESK_BACKEND=supabase SUPABASE_URL= SUPABASE_PUBLISHABLE_KEY= npm start -- --hostname 127.0.0.1 --port 3102 > /tmp/orderdesk-failure.log 2>&1 &
+          for i in {1..60}; do curl -s http://127.0.0.1:3102/api/orders >/dev/null && break; sleep 1; done
+          node scripts/check-unavailable.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern-npm-lockfile
+          path: modern/package-lock.json
+  supabase-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: modern
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable local Supabase
+        run: |
+          supabase init
+          supabase start
+          supabase db reset --local
+      - name: Test actual Supabase REST access and RLS
+        run: |
+          set -e
+          supabase status -o json > /tmp/supabase-local-status.json
+          export SUPABASE_URL="$(node -p "require('/tmp/supabase-local-status.json').API_URL")"
+          export SUPABASE_PUBLISHABLE_KEY="$(node -p "const s=require('/tmp/supabase-local-status.json'); s.ANON_KEY || s.PUBLISHABLE_KEY || ''")"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          export ORDERDESK_BACKEND=supabase EXPECTED_BACKEND=supabase
+          npm start -- --hostname 127.0.0.1 --port 3101 > /tmp/orderdesk-supabase.log 2>&1 &
+          for i in {1..90}; do curl -fsS http://127.0.0.1:3101/api/orders >/dev/null && break; sleep 1; done
+          npm run test:smoke
+      - if: always()
+        run: supabase stop --no-backup
