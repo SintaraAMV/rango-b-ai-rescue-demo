@@ -1,0 +1,38 @@
+[
+  {
+    "number": "OD-2001",
+    "customer": "Distribuidora Aurora",
+    "status": "new",
+    "total_cents": 11910
+  },
+  {
+    "number": "OD-2002",
+    "customer": "Ferretería Los Cedros",
+    "status": "confirmed",
+    "total_cents": 21620
+  },
+  {
+    "number": "OD-2003",
+    "customer": "Panadería Montecarlo",
+    "status": "shipped",
+    "total_cents": 22420
+  },
+  {
+    "number": "OD-2004",
+    "customer": "Clínica Veterinaria Patitas",
+    "status": "completed",
+    "total_cents": 4580
+  },
+  {
+    "number": "OD-2005",
+    "customer": "Librería El Faro",
+    "status": "cancelled",
+    "total_cents": 11360
+  },
+  {
+    "number": "OD-2006",
+    "customer": "Taller Mecánico Ruiz",
+    "status": "new",
+    "total_cents": 10470
+  }
+]
