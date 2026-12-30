@@ -1,4 +1,10 @@
-# OrderDesk
+# AI App Rescue | OrderDesk
+
+Independent synthetic workflow rescue with documented recovery of derived totals, order-state authority and persistence. The [technical closure](docs/RESCUE-CLOSURE.md) records 13/13 equivalent local validation tests using a temporary SQLite adapter; it explicitly does not claim the private 25-test oracle suite ran against this branch.
+
+[Rango B evidence index](https://github.com/SintaraAMV/rango-b-hub) · [Sintara Studios technical services](https://sintara-studios.com/rango-b)
+
+## Original technical documentation
 
 Aplicación web interna para gestionar pedidos de clientes: registrar pedidos con sus ítems,
 consultarlos, editarlos y seguir su estado hasta la entrega.
